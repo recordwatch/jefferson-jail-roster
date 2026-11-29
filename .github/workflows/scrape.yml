@@ -93,6 +93,7 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./frontend/dist
+          cname: jefferson.wajaildata.org
 
       - name: Fail if the scraper has been broken for 24 hours
         if: steps.health.outputs.fail == 'true'

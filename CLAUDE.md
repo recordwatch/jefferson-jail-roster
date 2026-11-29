@@ -4,7 +4,7 @@
 A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system every 30 minutes, tracks bookings and per-charge disposition for everyone currently in custody.
 
 ## URLs
-- **Live site:** https://recordwatch.github.io/jefferson-jail-monitor/
+- **Live site:** https://jefferson.wajaildata.org (custom domain added 2026-11-28; the old github.io URL redirects here)
 - **GitHub repo:** https://github.com/recordwatch/jefferson-jail-monitor
 - **Source data:** https://gisweb.jeffcowa.us/NewWorld.InmateInquiry/Jefferson (embedded via iframe on https://www.co.jefferson.wa.us/174/Jail-Inmate-Search)
 
