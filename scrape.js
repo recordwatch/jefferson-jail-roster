@@ -17,11 +17,20 @@ const STATUS_FILE = path.join(DATA_DIR, 'status.json');
 
 const REQUEST_GAP_MS = 150;
 
-// A missing file is a fresh start; a file that's there but won't parse stops
-// the run. Falling back to {} / [] there would overwrite all history on the
-// next write (before 2026-12-10 it did exactly that, silently).
+// A file that's there but won't parse always stops the run. A missing file
+// stops it too, unless ALLOW_FRESH_START=1 (first run or a deliberate
+// rebuild). Falling back to {} / [] in either case would overwrite all history
+// on the next write (before 2026-12-10 a corrupt file did exactly that,
+// silently; a missing file still did until the fresh-start switch was added).
 function readJSON(file, fallback) {
-  if (!fs.existsSync(file)) return fallback;
+  if (!fs.existsSync(file)) {
+    if (process.env.ALLOW_FRESH_START === '1') {
+      console.log(`${path.basename(file)} not found; starting fresh (ALLOW_FRESH_START=1).`);
+      return fallback;
+    }
+    console.error(`${path.basename(file)} is missing: stopping so history isn't overwritten. For a first run or a deliberate rebuild, run the workflow by hand with allow_fresh_start checked (ALLOW_FRESH_START=1).`);
+    process.exit(1);
+  }
   try {
     return JSON.parse(fs.readFileSync(file, 'utf-8'));
   } catch (err) {

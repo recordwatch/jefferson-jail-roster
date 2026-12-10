@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '*/30 * * * *'
   workflow_dispatch:
+    inputs:
+      allow_fresh_start:
+        description: 'Start from empty if a data file is missing (first run or a deliberate rebuild only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -39,6 +44,8 @@ jobs:
       - name: Run scraper
         id: scrape
         continue-on-error: true
+        env:
+          ALLOW_FRESH_START: ${{ inputs.allow_fresh_start && '1' || '' }}
         run: node scrape.js
 
       - name: Record scraper health
