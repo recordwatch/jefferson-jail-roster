@@ -50,7 +50,10 @@ beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jefferson-test-'
 
 // failPages: ids whose detail page is missing (= failed fetch).
 // detailOpts: { id: options for detailPage }.
-function run(people, { failPages = [], detailOpts = {}, listHead } = {}) {
+// freshStart: set ALLOW_FRESH_START. Defaults to on only while the test has no
+// data yet, so each test's first run builds its data like a real first run.
+function run(people, { failPages = [], detailOpts = {}, listHead, freshStart } = {}) {
+  if (freshStart === undefined) freshStart = !fs.existsSync(path.join(dir, 'data', 'change_log.json'));
   const fx = path.join(dir, 'fx');
   fs.rmSync(fx, { recursive: true, force: true });
   fs.mkdirSync(fx, { recursive: true });
@@ -60,7 +63,7 @@ function run(people, { failPages = [], detailOpts = {}, listHead } = {}) {
   }
   return new Promise(resolve => {
     execFile(process.execPath, [path.join(ROOT, 'scrape.js')], {
-      env: { ...process.env, TZ: 'America/Los_Angeles', DATA_DIR: path.join(dir, 'data'), FIXTURE_DIR: fx },
+      env: { ...process.env, TZ: 'America/Los_Angeles', DATA_DIR: path.join(dir, 'data'), FIXTURE_DIR: fx, ALLOW_FRESH_START: freshStart ? '1' : '' },
     }, (err, stdout, stderr) => resolve({ code: err ? err.code : 0, out: stdout + stderr }));
   });
 }
@@ -176,10 +179,40 @@ test('corrupt change_log.json or roster.json: run fails and the file is left as 
   }
 });
 
-test('no data files yet: a first run starts fresh', async () => {
-  const r = await run(many(3));
+test('no data files yet: a first run with ALLOW_FRESH_START starts fresh', async () => {
+  const r = await run(many(3), { freshStart: true });
   assert.equal(r.code, 0, r.out);
   assert.equal(read('change_log.json').length, 3);
+});
+
+test('no data files and no ALLOW_FRESH_START: run fails and nothing is written', async () => {
+  const r = await run(many(3), { freshStart: false });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /roster\.json is missing/);
+  assert.equal(fs.existsSync(path.join(dir, 'data', 'change_log.json')), false);
+});
+
+test('one data file lost later: run fails and the other file is left as it was', async () => {
+  for (const file of ['change_log.json', 'roster.json']) {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jefferson-test-'));
+    assert.equal((await run(many(2))).code, 0);
+    const other = file === 'roster.json' ? 'change_log.json' : 'roster.json';
+    const before = raw(other);
+    fs.rmSync(path.join(dir, 'data', file));
+    const r = await run(many(3), { freshStart: false });
+    assert.equal(r.code, 1, `${file}: ${r.out}`);
+    assert.match(r.out, new RegExp(`${file.replace('.', '\\.')} is missing`));
+    assert.equal(raw(other), before);
+    assert.equal(fs.existsSync(path.join(dir, 'data', file)), false);
+  }
+});
+
+test('corrupt file is still refused even with ALLOW_FRESH_START', async () => {
+  assert.equal((await run(many(2))).code, 0);
+  fs.writeFileSync(path.join(dir, 'data', 'change_log.json'), '{"truncated": ');
+  const r = await run(many(2), { freshStart: true });
+  assert.equal(r.code, 1, r.out);
+  assert.equal(raw('change_log.json'), '{"truncated": ');
 });
 
 // ── Column headers ───────────────────────────────────────────────────────────

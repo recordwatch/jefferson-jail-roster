@@ -67,6 +67,7 @@ This is the *same* Tyler Technologies NewWorld.InmateInquiry system as [[clallam
   - an empty list fails the run, with nothing written (it used to exit 0, so a layout change would have stayed green);
   - if every detail page fails, the run fails, with nothing written;
   - a data file that won't parse stops the run instead of being read as empty and overwritten.
+  - a missing data file stops the run too, unless `ALLOW_FRESH_START=1` (workflow input `allow_fresh_start`, for a first run or a deliberate rebuild only). Before this a lost `roster.json` or `change_log.json` silently started from empty.
 - **Header checks.** `LIST_HEADERS`, `CHARGE_HEADERS`, `BOND_HEADERS`, `COURT_HEADERS` in `scrapers/jefferson.js` (spacing and case ignored). A changed list header stops the run. A changed table on one detail page makes that page count as failed, so the booking keeps its old data.
 - **Reappearance.** A released booking listed again goes back to `in_custody`, and the undone release is kept in `releaseReversals` (`{ releasedAt, releaseSource, reversedAt }`, oldest first), logged as `REAPPEARED`.
 - **`releaseSource`** is `detected` on every release (older ones are labeled on the next run; only fills a missing label).
