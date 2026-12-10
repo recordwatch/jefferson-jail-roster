@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 
@@ -32,6 +34,29 @@ const HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
 };
 
+// Column headers the parsers below expect, in order (checked live
+// 2026-12-10). The charge, bond and court tables are read by position, so a
+// changed header makes that person's detail page count as a failed fetch:
+// their booking is kept as it was, never released or overwritten. The list
+// page is read by cell class, but a changed header there stops the run.
+export const LIST_HEADERS    = ['Name', 'Subject Number', 'Scheduled Release Date', 'Gender'];
+export const CHARGE_HEADERS  = ['Number', 'Charge Description', 'Offense Date', 'Docket Number', 'Disposition', 'Disposition Date', 'Arresting Agency', 'Bond'];
+export const BOND_HEADERS    = ['Bond Number', 'Bond Type', 'Bond Amount'];
+export const COURT_HEADERS   = ['Charges', 'Court'];
+
+const norm = s => cleanText(s).toLowerCase();
+
+function checkHeaders($, table, expected, where) {
+  const got = table.find('thead th').map((_, th) => cleanText($(th).text())).get();
+  if (got.length === expected.length && got.every((h, i) => norm(h) === norm(expected[i]))) return;
+  throw new Error(`${where} headers changed: expected [${expected.join(' | ')}], got [${got.join(' | ')}]`);
+}
+
+// FIXTURE_DIR (list-<page>.html, detail-<id>.html) lets tests read saved
+// pages instead of the live site. A missing file acts like a failed fetch.
+const FIXTURE_DIR = process.env.FIXTURE_DIR;
+const fixture = name => fs.readFileSync(path.join(FIXTURE_DIR, name), 'utf-8');
+
 function cleanText(raw) {
   return (raw || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -65,6 +90,7 @@ function detailIdFromHref(href) {
 }
 
 async function fetchPage(page) {
+  if (FIXTURE_DIR) return fixture(`list-${page}.html`);
   const res = await axios.get(BASE, {
     headers: HEADERS,
     timeout: 20000,
@@ -88,6 +114,7 @@ export async function fetchRosterList() {
 
     const trs = $('.Results table tbody tr');
     if (trs.length === 0) break;
+    checkHeaders($, $('.Results table'), LIST_HEADERS, 'Roster list');
 
     trs.each((_, tr) => {
       const $tr = $(tr);
@@ -174,8 +201,10 @@ function parseCharges($, bookingEl, bonds, courts) {
 }
 
 export async function fetchInmateDetail(detailId) {
-  const res = await axios.get(`${BASE}/Inmate/Detail/${detailId}`, { headers: HEADERS, timeout: 20000 });
-  const $ = cheerio.load(res.data);
+  const html = FIXTURE_DIR
+    ? fixture(`detail-${detailId}.html`)
+    : (await axios.get(`${BASE}/Inmate/Detail/${detailId}`, { headers: HEADERS, timeout: 20000 })).data;
+  const $ = cheerio.load(html);
 
   const demo = parseFieldList($, $('#DemographicInformation'));
 
@@ -184,6 +213,10 @@ export async function fetchInmateDetail(detailId) {
     const bookingEl = $(el);
     const bookingNumber = cleanText(bookingEl.find('> h3 span').text());
     if (!bookingNumber) return;
+
+    checkHeaders($, bookingEl.find('.BookingCharges table'), CHARGE_HEADERS, `Booking ${bookingNumber} charges`);
+    checkHeaders($, bookingEl.find('.BookingBonds table'), BOND_HEADERS, `Booking ${bookingNumber} bonds`);
+    checkHeaders($, bookingEl.find('.BookingCourtInfo table'), COURT_HEADERS, `Booking ${bookingNumber} courts`);
 
     const fields = parseFieldList($, bookingEl.find('.BookingData'));
     const bonds = parseBonds($, bookingEl);

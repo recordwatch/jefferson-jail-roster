@@ -1,11 +1,47 @@
 # Jefferson Jail Roster — Project Context
 
+## Standing rules (every session, before any work)
+1. Always paste the full, real diff (`git diff` output). Never a summary.
+2. Never commit until the user replies "commit".
+3. Every release here is `releaseSource: 'detected'` (our scrape time): the
+   site publishes no release time. Never label one `county` unless the site
+   starts publishing a release time that actually parses.
+4. Test edge cases and list the actual cases run: blank, unparseable, small
+   populations (this jail is ~20 people; a real Monday drops ~40%),
+   reappearance (a released booking listed again), empty or error pages.
+5. Flag anything uncertain and ask, instead of deciding silently.
+6. `git pull` before auditing, so the checkout matches deployed `main`.
+7. After pushing a data backfill, wait for the next scrape run and confirm
+   the backfilled counts survived before calling it done.
+
+## Pending verification
+Built and merged but not yet seen in production. Remove an item once it's
+confirmed, noting the date and evidence.
+1. **Release labels** (added 2026-12-10): after the first run on the new code,
+   every released record in both files should have `releaseSource:
+   'detected'` (167 in a dry run on 12-10 data, plus that run's releases).
+2. **Failed-page hold** (added 2026-12-10): the first `KEPT (detail page
+   failed)` line in a run log. Check that booking stayed in custody and wasn't
+   duplicated, and that it was released only once the person left the list.
+3. **Reappearance** (added 2026-12-10): the first `REAPPEARED` line. Check the
+   booking keeps its earlier release in `releaseReversals` and has one record.
+
+## Audit status
+Audited 2026-12-10 (source map, guards, data quality). The live list (13) and
+all 13 detail pages matched the parser column for column; stored data had 180
+records, 0 duplicate booking numbers, 0 unparseable times, 0 releases before
+booking, 0 releases that flipped back. Fixed the same day: failed detail page
+no longer releases the person, empty list fails, all-pages-failed fails,
+corrupt files stop the run, header checks, reappearance history,
+`releaseSource` labels, tests. Still open: scheduling (GitHub's cron ran 4
+times in 48 hours; moving to cron-job.org needs the token to cover this repo).
+
 ## What it is
 A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system every 30 minutes, tracks bookings and per-charge disposition for everyone currently in custody.
 
 ## URLs
 - **Live site:** https://jefferson.wajaildata.org (custom domain added 2026-11-28; the old github.io URL redirects here)
-- **GitHub repo:** https://github.com/recordwatch/jefferson-jail-monitor
+- **GitHub repo:** https://github.com/recordwatch/jefferson-jail-roster
 - **Source data:** https://gisweb.jeffcowa.us/NewWorld.InmateInquiry/Jefferson (embedded via iframe on https://www.co.jefferson.wa.us/174/Jail-Inmate-Search)
 
 ## Architecture
@@ -24,6 +60,18 @@ This is the *same* Tyler Technologies NewWorld.InmateInquiry system as [[clallam
 - **Detail page's charge table has one fewer column**: no Attempt/Commit. 8 columns (`SeqNumber, ChargeDescription, OffenseDate, DocketNumber, Disposition, DispositionDate, ArrestingAgencies, ChargeBond`) vs. Clallam's 9 — so the bond reference sits at index 7, not 8. Get this wrong and bail amounts silently come out `null` for everyone.
 - **No incremental-fetch optimization, unlike Clallam.** Clallam's politeness logic (skip re-fetching resolved subjects) exists because that county tracks ~360+ subjects across months of history. Jefferson's whole roster is ~17-30 people, all of whom are current and therefore all worth re-checking every run anyway (to catch disposition updates while someone's still in custody) — so `scrape.js` just fetches every currently-listed subject's detail page every run. Simpler code, and at this scale there's no politeness cost to justify the complexity.
 - **Pagination doesn't rely on the "Showing X of Y" text** — Jefferson's small result sets don't render that element at all (Clallam always does). Instead `fetchRosterList()` just keeps paging until a page returns fewer than 100 rows.
+
+## Safety guards (added 2026-12-10, audit)
+- **Releases need positive evidence.** A booking is released only when the person (`detailId`) is gone from the list, or their detail page loaded and no longer shows that booking (a rebooking). If their detail page failed this run, the booking is kept as it was (`KEPT (detail page failed)` in the log). Before this, one timed-out page released that person, and the next run silently undid it.
+- **No percentage check, on purpose.** Real Monday releases after weekend bookings reach ~40% of this ~20-person jail (8 of 21 on 2026-10-19, 7 of 20 on 11-23, 8 of 19 on 11-30), so a "10% missing" rule would trip on normal days. The ways a run can go wrong are handled directly instead:
+  - an empty list fails the run, with nothing written (it used to exit 0, so a layout change would have stayed green);
+  - if every detail page fails, the run fails, with nothing written;
+  - a data file that won't parse stops the run instead of being read as empty and overwritten.
+- **Header checks.** `LIST_HEADERS`, `CHARGE_HEADERS`, `BOND_HEADERS`, `COURT_HEADERS` in `scrapers/jefferson.js` (spacing and case ignored). A changed list header stops the run. A changed table on one detail page makes that page count as failed, so the booking keeps its old data.
+- **Reappearance.** A released booking listed again goes back to `in_custody`, and the undone release is kept in `releaseReversals` (`{ releasedAt, releaseSource, reversedAt }`, oldest first), logged as `REAPPEARED`.
+- **`releaseSource`** is `detected` on every release (older ones are labeled on the next run; only fills a missing label).
+- **Courts:** the county's court table says "No data" on every page (0 of 325 charges ever had one). Not a parser bug.
+- **Tests:** `npm test` (`test/jefferson.test.js`, 14 cases) runs `scrape.js` against saved pages in a temp folder via `DATA_DIR` and `FIXTURE_DIR` (test-only; the workflow never sets them). 9 of the 14 fail on the pre-audit code; the other 5 check behavior that was already right.
 
 ## Key files
 - `scrape.js` — main scraper: full-refresh-every-run over the current list, diff-based release detection, writes all `data/*.json`
@@ -50,6 +98,5 @@ Same shape as `clallam-jail-monitor`'s `roster.json`/`change_log.json` entries, 
 - **Washington Jail Data hub** — https://wajaildata.org — add a nav entry here once this site is live (see `mason-jail-roster/server.js`'s `.nav-section` block, same as was done for Clallam)
 
 ## Setup steps still needed
-1. Enable GitHub Pages (Settings → Pages → deploy from `gh-pages` branch)
-2. Trigger the `scrape.yml` workflow once manually (`workflow_dispatch`) to confirm it runs end-to-end
-3. Add the Jefferson link to `mason-jail-roster/server.js`'s `.nav-section` (wajaildata.org hub)
+(Pages and the first workflow run are done: the site is live at jefferson.wajaildata.org.)
+1. Add the Jefferson link to `mason-jail-roster/server.js`'s `.nav-section` (wajaildata.org hub)

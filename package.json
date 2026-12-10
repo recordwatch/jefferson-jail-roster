@@ -3,7 +3,8 @@
   "name": "jefferson-jail-monitor",
   "version": "1.0.0",
   "scripts": {
-    "start": "node scrape.js"
+    "start": "node scrape.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "axios": "^1.7.2",
