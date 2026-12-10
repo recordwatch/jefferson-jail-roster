@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 
@@ -64,7 +66,11 @@ function detailIdFromHref(href) {
   return parts[parts.length - 1] || null;
 }
 
+// Saved pages for tests: LIST_HTML_FILE stands in for every list page (keep
+// it under PAGE_SIZE rows), and DETAIL_DIR holds detail_<detailId>.html. A
+// missing detail file throws, like a timeout would.
 async function fetchPage(page) {
+  if (process.env.LIST_HTML_FILE) return fs.readFileSync(process.env.LIST_HTML_FILE, 'utf-8');
   const res = await axios.get(BASE, {
     headers: HEADERS,
     timeout: 20000,
@@ -174,8 +180,10 @@ function parseCharges($, bookingEl, bonds, courts) {
 }
 
 export async function fetchInmateDetail(detailId) {
-  const res = await axios.get(`${BASE}/Inmate/Detail/${detailId}`, { headers: HEADERS, timeout: 20000 });
-  const $ = cheerio.load(res.data);
+  const html = process.env.DETAIL_DIR
+    ? fs.readFileSync(path.join(process.env.DETAIL_DIR, `detail_${detailId}.html`), 'utf-8')
+    : (await axios.get(`${BASE}/Inmate/Detail/${detailId}`, { headers: HEADERS, timeout: 20000 })).data;
+  const $ = cheerio.load(html);
 
   const demo = parseFieldList($, $('#DemographicInformation'));
 
