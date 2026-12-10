@@ -1,183 +1,126 @@
 import { useState, useEffect } from 'react'
-import { HashRouter, Routes, Route, Link } from 'react-router-dom'
+import { HashRouter, Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
 import ContactFooter from './components/ContactFooter'
 import StatBar from './components/StatBar'
 import BookingCard from './components/BookingCard'
 import HistoryLog from './components/HistoryLog'
 import StatsPage from './components/StatsPage'
+import { dayHeading, toIso } from './format'
 
-function getDateLabel(entry, field = 'firstSeen') {
-  const raw = entry[field] || entry.bookingDate || ''
-  const d = new Date(raw)
-  if (isNaN(d.getTime())) return raw.split(',')[0].trim()
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${month}/${day}/${d.getFullYear()}`
+// All pages read the same static JSON files that the scraper commits.
+function useData() {
+  const [data, setData] = useState({ log: null, status: null })
+  useEffect(() => {
+    Promise.all([
+      fetch('./data/change_log.json').then(r => r.json()),
+      fetch('./data/status.json').then(r => r.json())
+    ]).then(([log, status]) => setData({ log, status }))
+  }, [])
+  return data
 }
 
-function BookingLog({ entries, grouped = false, groupBy = 'firstSeen' }) {
-  if (entries.length === 0) {
-    return <div className="empty">No records match your search.</div>
-  }
+// The lede under the masthead: the in-custody sentence, a page title where
+// the page has one, and the name search (Mason's roster page layout).
+function Page({ status, title, search, setSearch, children }) {
+  return (
+    <>
+      <section className="lede" aria-label={title || 'Search'}>
+        {title
+          ? <p className="serif">{title.text}{title.sub && <span className="lede-sub">{title.sub}</span>}</p>
+          : status && <StatBar status={status} />}
+        {setSearch && (
+          <>
+            <label className="sr-only" htmlFor="name-search">Search by name</label>
+            <input
+              id="name-search"
+              type="search"
+              placeholder="Search by name..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="search-input"
+            />
+          </>
+        )}
+      </section>
+      {children}
+    </>
+  )
+}
 
-  if (!grouped) {
-    return (
-      <div className="log">
-        <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>
-        {entries.map(entry => (
-          <BookingCard key={entry.idnum} entry={entry} />
-        ))}
-      </div>
-    )
-  }
+// The stored time a row is sorted and grouped by (bookingDate or releasedAt).
+const timeOf = (e, field) => toIso(e[field] || e.bookingDate)
+
+function BookingList({ entries, groupBy }) {
+  if (entries.length === 0) return <div className="empty">No records match your search.</div>
 
   const groups = []
-  const seen = {}
-  for (const entry of entries) {
-    const date = getDateLabel(entry, groupBy)
-    if (!seen[date]) {
-      seen[date] = []
-      groups.push({ date, entries: seen[date] })
+  let current = null
+  for (const e of entries) {
+    const label = dayHeading(timeOf(e, groupBy))
+    if (!current || current.label !== label) {
+      current = { label, entries: [] }
+      groups.push(current)
     }
-    seen[date].push(entry)
+    current.entries.push(e)
   }
 
   return (
     <div className="log">
       <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>
-      {groups.map(({ date, entries: group }) => (
-        <div key={date}>
-          <div className="date-separator">{date}</div>
-          {group.map(entry => (
-            <BookingCard key={entry.idnum} entry={entry} />
-          ))}
-        </div>
+      {groups.map(g => (
+        <section key={g.label}>
+          <h2 className="date-label serif">{g.label}</h2>
+          {g.entries.map(e => <BookingCard key={e.idnum} entry={e} />)}
+        </section>
       ))}
     </div>
   )
 }
 
-function InCustodyPage() {
-  const [log, setLog] = useState([])
-  const [status, setStatus] = useState(null)
+// field: which time to sort and group by (bookingDate or releasedAt).
+function FilteredPage({ log, info, status, field }) {
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
+  if (!log) return <Page status={info}><div className="loading">Loading records...</div></Page>
 
-  useEffect(() => {
-    Promise.all([
-      fetch('./data/change_log.json').then(r => r.json()),
-      fetch('./data/status.json').then(r => r.json())
-    ]).then(([logData, statusData]) => {
-      const inCustody = logData
-        .filter(e => e.status === 'in_custody')
-        .sort((a, b) => new Date(b.bookingDate) - new Date(a.bookingDate))
-      setLog(inCustody)
-      setStatus(statusData)
-      setLoading(false)
-    })
-  }, [])
-
-  const filtered = log.filter(e => e.name?.toLowerCase().includes(search.toLowerCase()))
+  const q = search.toLowerCase()
+  const entries = log
+    .filter(e => e.status === status && e.name?.toLowerCase().includes(q))
+    .sort((a, b) => timeOf(b, field).localeCompare(timeOf(a, field)))
 
   return (
-    <div className="app">
-      <Header />
-      {status && <StatBar status={status} />}
-      <div className="controls">
-        <input
-          type="text"
-          placeholder="Search by name..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="search-input"
-        />
-        <div className="filter-tabs">
-          <Link to="/" className="active">In Custody</Link>
-          <Link to="/released">Released</Link>
-          <Link to="/history">History</Link>
-        </div>
-      </div>
-      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} grouped groupBy="bookingDate" />}
-    </div>
+    <Page status={info} search={search} setSearch={setSearch}>
+      <BookingList entries={entries} groupBy={field} />
+    </Page>
   )
 }
 
-function ReleasedPage() {
-  const [log, setLog] = useState([])
+function HistoryPage({ log }) {
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    fetch('./data/change_log.json').then(r => r.json()).then(logData => {
-      const released = logData
-        .filter(e => e.status === 'released')
-        .sort((a, b) => new Date(b.releasedAt) - new Date(a.releasedAt))
-      setLog(released)
-      setLoading(false)
-    })
-  }, [])
-
-  const filtered = log.filter(e => e.name?.toLowerCase().includes(search.toLowerCase()))
-
   return (
-    <div className="app">
-      <Header />
-      <div className="controls">
-        <input
-          type="text"
-          placeholder="Search by name..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="search-input"
-        />
-        <div className="filter-tabs">
-          <Link to="/">In Custody</Link>
-          <Link to="/released" className="active">Released</Link>
-          <Link to="/history">History</Link>
-        </div>
-      </div>
-      {loading ? <div className="loading">Loading records...</div> : <BookingLog entries={filtered} grouped groupBy="releasedAt" />}
-    </div>
-  )
-}
-
-function HistoryPage() {
-  const [log, setLog] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    fetch('./data/change_log.json').then(r => r.json()).then(logData => {
-      setLog(logData)
-      setLoading(false)
-    })
-  }, [])
-
-  return (
-    <div className="app">
-      <Header />
-      <div className="controls">
-        <div className="filter-tabs">
-          <Link to="/">In Custody</Link>
-          <Link to="/released">Released</Link>
-          <Link to="/history" className="active">History</Link>
-        </div>
-      </div>
-      {loading ? <div className="loading">Loading records...</div> : <HistoryLog entries={log} />}
-    </div>
+    <Page
+      title={{ text: 'Booked and Released Log', sub: 'Record of all bookings and releases, newest first' }}
+      search={search} setSearch={setSearch}
+    >
+      {log ? <HistoryLog entries={log} search={search} /> : <div className="loading">Loading records...</div>}
+    </Page>
   )
 }
 
 export default function App() {
+  const { log, status } = useData()
   return (
     <HashRouter>
-      <Routes>
-        <Route path="/" element={<InCustodyPage />} />
-        <Route path="/released" element={<ReleasedPage />} />
-        <Route path="/history" element={<HistoryPage />} />
-        <Route path="/stats" element={<StatsPage />} />
-      </Routes>
-      <ContactFooter />
+      <div className="app">
+        <Header />
+        <Routes>
+          <Route path="/" element={<FilteredPage log={log} info={status} status="in_custody" field="bookingDate" />} />
+          <Route path="/released" element={<FilteredPage log={log} info={status} status="released" field="releasedAt" />} />
+          <Route path="/history" element={<HistoryPage log={log} />} />
+          <Route path="/stats" element={<StatsPage />} />
+        </Routes>
+        <ContactFooter />
+      </div>
     </HashRouter>
   )
 }
