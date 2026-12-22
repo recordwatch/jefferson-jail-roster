@@ -17,14 +17,17 @@
 ## Pending verification
 Built and merged but not yet seen in production. Remove an item once it's
 confirmed, noting the date and evidence.
-1. **Release labels** (added 2026-12-10): after the first run on the new code,
-   every released record in both files should have `releaseSource:
-   'detected'` (167 in a dry run on 12-10 data, plus that run's releases).
-2. **Failed-page hold** (added 2026-12-10): the first `KEPT (detail page
+1. **Failed-page hold** (added 2026-12-10): the first `KEPT (detail page
    failed)` line in a run log. Check that booking stayed in custody and wasn't
    duplicated, and that it was released only once the person left the list.
-3. **Reappearance** (added 2026-12-10): the first `REAPPEARED` line. Check the
+2. **Reappearance** (added 2026-12-10): the first `REAPPEARED` line. Check the
    booking keeps its earlier release in `releaseReversals` and has one record.
+
+**Verified:**
+- 2026-12-10: Release labels. Run 48649106968 (21:14 UTC, the first after
+  the missing-file check merged) left 167 releases, all `detected`, in both
+  files. On 2026-12-21 main had 185 releases in both files, all `detected`,
+  and no in-custody record with a label.
 
 ## Audit status
 Audited 2026-12-10 (source map, guards, data quality). The live list (13) and
@@ -33,11 +36,13 @@ records, 0 duplicate booking numbers, 0 unparseable times, 0 releases before
 booking, 0 releases that flipped back. Fixed the same day: failed detail page
 no longer releases the person, empty list fails, all-pages-failed fails,
 corrupt files stop the run, header checks, reappearance history,
-`releaseSource` labels, tests. Still open: scheduling (GitHub's cron ran 4
-times in 48 hours; moving to cron-job.org needs the token to cover this repo).
+`releaseSource` labels, tests. Still open: scheduling. Runs still come only
+from GitHub's `schedule:` (measured 2026-12-21 over the last 26 runs: median
+gap about 5.4 hours, longest about 18 hours); moving to cron-job.org needs the
+token to cover this repo.
 
 ## What it is
-A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system every 30 minutes, tracks bookings and per-charge disposition for everyone currently in custody.
+A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system on GitHub's schedule (see Audit status: in practice hours apart, not the 30 minutes it asks for), tracks bookings and per-charge disposition for everyone currently in custody.
 
 ## URLs
 - **Live site:** https://jefferson.wajaildata.org (custom domain added 2026-11-28; the old github.io URL redirects here)
@@ -45,7 +50,7 @@ A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the
 - **Source data:** https://gisweb.jeffcowa.us/NewWorld.InmateInquiry/Jefferson (embedded via iframe on https://www.co.jefferson.wa.us/174/Jail-Inmate-Search)
 
 ## Architecture
-- **Scraper:** `scrape.js` — standalone Node.js script, runs via GitHub Actions cron every 30 min
+- **Scraper:** `scrape.js` — standalone Node.js script, run by GitHub Actions on a `*/30` schedule that GitHub mostly skips (see Audit status)
 - **Frontend:** React + Vite, served as static files on GitHub Pages (`gh-pages` branch)
 - **Data storage:** JSON files committed to git in `data/` — no server, no database
 - **Hosting cost:** $0
@@ -96,8 +101,9 @@ Same shape as `clallam-jail-monitor`'s `roster.json`/`change_log.json` entries, 
 - **Whatcom Jail Roster** — `../whatcom-jail-monitor`
 - **Grays Harbor Jail Roster** — `../grays-harbor-jail-monitor`
 - **Mason County Jail Roster** — `../mason-jail-roster` (also serves the wajaildata.org hub page)
-- **Washington Jail Data hub** — https://wajaildata.org — add a nav entry here once this site is live (see `mason-jail-roster/server.js`'s `.nav-section` block, same as was done for Clallam)
+- **Washington Jail Data hub** — https://wajaildata.org — links to this site from `mason-jail-roster/hub-map.js`
 
-## Setup steps still needed
-(Pages and the first workflow run are done: the site is live at jefferson.wajaildata.org.)
-1. Add the Jefferson link to `mason-jail-roster/server.js`'s `.nav-section` (wajaildata.org hub)
+## Setup steps
+All done. The site is live at jefferson.wajaildata.org, and the wajaildata.org
+hub links to it from `mason-jail-roster/hub-map.js` (the hub no longer uses a
+`.nav-section` in `server.js`).
