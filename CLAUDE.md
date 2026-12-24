@@ -24,6 +24,8 @@ confirmed, noting the date and evidence.
    booking keeps its earlier release in `releaseReversals` and has one record.
 
 **Verified:**
+- 2026-12-24: cron-job.org trigger. The first runs it started (12:27, 12:57
+  and 13:27 UTC) were all `workflow_dispatch` and green, 30 minutes apart.
 - 2026-12-10: Release labels. Run 48649106968 (21:14 UTC, the first after
   the missing-file check merged) left 167 releases, all `detected`, in both
   files. On 2026-12-21 main had 185 releases in both files, all `detected`,
@@ -55,6 +57,19 @@ A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the
 - **Frontend:** React + Vite, served as static files on GitHub Pages (`gh-pages` branch)
 - **Data storage:** JSON files committed to git in `data/` — no server, no database
 - **Hosting cost:** $0
+
+## Scheduling
+- The only trigger is an external **cron-job.org** job, `jefferson` (9151844,
+  added 2026-12-24), that POSTs every 30 minutes (:27 and :57 Pacific) to
+  `https://api.github.com/repos/recordwatch/jefferson-jail-roster/actions/workflows/scrape.yml/dispatches`
+  with body `{"ref":"main"}`. GitHub's own `schedule:` was removed (user's
+  choice, 2026-12-24, same as Thurston and Kitsap): on its own it ran hours
+  apart (see Audit status).
+- It uses the same fine-grained token as the county repos (Actions: read &
+  write), which must include this repo. **The token expires Aug 20, 2027**;
+  with no `schedule:` left, runs stop entirely after that, with no red run
+  to warn you (the 24-hour alert needs a run to fire). cron-job.org's own
+  failure email is the only signal. Renaming the workflow file breaks the URL.
 
 ## Key technical notes — same vendor as Clallam, but configured very differently
 This is the *same* Tyler Technologies NewWorld.InmateInquiry system as [[clallam-jail-monitor]] (`../clallam-jail-monitor`), and shares its core quirk (a non-empty query string like `?SubjectNumber=` is required to get the full result set — a bare request returns a reduced/cached-looking view). But the two counties configured the deployment very differently, so **don't assume Clallam's scraper logic transfers** — it doesn't, in several load-bearing ways:
