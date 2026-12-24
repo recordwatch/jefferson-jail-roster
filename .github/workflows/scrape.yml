@@ -1,8 +1,10 @@
 name: Scrape & Deploy
 
+# No `schedule:` trigger: GitHub ran its every-30-minute cron only hours apart
+# (median gap about 5.4 hours, longest about 18, in 2026-12). cron-job.org starts this
+# workflow through the GitHub API (workflow_dispatch) every 30 minutes instead
+# (:27 and :57 Pacific), like the other county repos.
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       allow_fresh_start:

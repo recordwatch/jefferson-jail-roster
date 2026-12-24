@@ -36,13 +36,14 @@ records, 0 duplicate booking numbers, 0 unparseable times, 0 releases before
 booking, 0 releases that flipped back. Fixed the same day: failed detail page
 no longer releases the person, empty list fails, all-pages-failed fails,
 corrupt files stop the run, header checks, reappearance history,
-`releaseSource` labels, tests. Still open: scheduling. Runs still come only
-from GitHub's `schedule:` (measured 2026-12-21 over the last 26 runs: median
-gap about 5.4 hours, longest about 18 hours); moving to cron-job.org needs the
-token to cover this repo.
+`releaseSource` labels, tests. Scheduling fixed 2026-12-24: GitHub's
+`schedule:` had run it only hours apart (measured 2026-12-21 over the last 26
+runs: median gap about 5.4 hours, longest about 18 hours). cron-job.org job
+`jefferson` (9151844) now starts it every 30 minutes; its first run (12:27 UTC
+2026-12-24) got 204 and committed data. The `schedule:` trigger is removed.
 
 ## What it is
-A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system on GitHub's schedule (see Audit status: in practice hours apart, not the 30 minutes it asks for), tracks bookings and per-charge disposition for everyone currently in custody.
+A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system every 30 minutes (started by cron-job.org), tracks bookings and per-charge disposition for everyone currently in custody.
 
 ## URLs
 - **Live site:** https://jefferson.wajaildata.org (custom domain added 2026-11-28; the old github.io URL redirects here)
@@ -50,7 +51,7 @@ A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the
 - **Source data:** https://gisweb.jeffcowa.us/NewWorld.InmateInquiry/Jefferson (embedded via iframe on https://www.co.jefferson.wa.us/174/Jail-Inmate-Search)
 
 ## Architecture
-- **Scraper:** `scrape.js` — standalone Node.js script, run by GitHub Actions on a `*/30` schedule that GitHub mostly skips (see Audit status)
+- **Scraper:** `scrape.js` — standalone Node.js script, run by GitHub Actions. **cron-job.org** starts it through `workflow_dispatch` every 30 min (:27 and :57 Pacific); there is no GitHub `schedule` (removed 2026-12, when GitHub's cron ran only every 5-18 hours)
 - **Frontend:** React + Vite, served as static files on GitHub Pages (`gh-pages` branch)
 - **Data storage:** JSON files committed to git in `data/` — no server, no database
 - **Hosting cost:** $0
