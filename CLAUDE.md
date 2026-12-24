@@ -24,6 +24,8 @@ confirmed, noting the date and evidence.
    booking keeps its earlier release in `releaseReversals` and has one record.
 
 **Verified:**
+- 2026-12-24: cron-job.org trigger. The first runs it started (12:27, 12:57
+  and 13:27 UTC) were all `workflow_dispatch` and green, 30 minutes apart.
 - 2026-12-10: Release labels. Run 48649106968 (21:14 UTC, the first after
   the missing-file check merged) left 167 releases, all `detected`, in both
   files. On 2026-12-21 main had 185 releases in both files, all `detected`,
@@ -36,13 +38,13 @@ records, 0 duplicate booking numbers, 0 unparseable times, 0 releases before
 booking, 0 releases that flipped back. Fixed the same day: failed detail page
 no longer releases the person, empty list fails, all-pages-failed fails,
 corrupt files stop the run, header checks, reappearance history,
-`releaseSource` labels, tests. Still open: scheduling. Runs still come only
-from GitHub's `schedule:` (measured 2026-12-21 over the last 26 runs: median
-gap about 5.4 hours, longest about 18 hours); moving to cron-job.org needs the
-token to cover this repo.
+`releaseSource` labels, tests. Scheduling was fixed 2026-12-24: runs had come
+only from GitHub's `schedule:` (measured 2026-12-21 over the last 26 runs:
+median gap about 5.4 hours, longest about 18 hours); they now come from
+cron-job.org every 30 minutes (see Scheduling).
 
 ## What it is
-A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system on GitHub's schedule (see Audit status: in practice hours apart, not the 30 minutes it asks for), tracks bookings and per-charge disposition for everyone currently in custody.
+A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the county's Tyler Technologies "NewWorld.InmateInquiry" system every 30 minutes (triggered by cron-job.org, see Scheduling), tracks bookings and per-charge disposition for everyone currently in custody.
 
 ## URLs
 - **Live site:** https://jefferson.wajaildata.org (custom domain added 2026-11-28; the old github.io URL redirects here)
@@ -50,10 +52,21 @@ A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the
 - **Source data:** https://gisweb.jeffcowa.us/NewWorld.InmateInquiry/Jefferson (embedded via iframe on https://www.co.jefferson.wa.us/174/Jail-Inmate-Search)
 
 ## Architecture
-- **Scraper:** `scrape.js` — standalone Node.js script, run by GitHub Actions on a `*/30` schedule that GitHub mostly skips (see Audit status)
+- **Scraper:** `scrape.js` — standalone Node.js script, run by GitHub Actions through `workflow_dispatch` from cron-job.org every 30 minutes; the workflow's `*/30` `schedule:` stays as a backup that GitHub mostly skips
 - **Frontend:** React + Vite, served as static files on GitHub Pages (`gh-pages` branch)
 - **Data storage:** JSON files committed to git in `data/` — no server, no database
 - **Hosting cost:** $0
+
+## Scheduling
+- The real trigger is an external **cron-job.org** job (added 2026-12-24)
+  that POSTs every 30 minutes to
+  `https://api.github.com/repos/recordwatch/jefferson-jail-roster/actions/workflows/scrape.yml/dispatches`
+  with body `{"ref":"main"}`. GitHub's own `schedule:` stays as a backup; on
+  its own it ran hours apart (see Audit status).
+- It uses the same fine-grained token as the county repos (Actions: read &
+  write), which must include this repo. **The token expires Aug 20, 2027**;
+  after that, runs fall back to GitHub's slow schedule. Renaming the workflow
+  file breaks the URL.
 
 ## Key technical notes — same vendor as Clallam, but configured very differently
 This is the *same* Tyler Technologies NewWorld.InmateInquiry system as [[clallam-jail-monitor]] (`../clallam-jail-monitor`), and shares its core quirk (a non-empty query string like `?SubjectNumber=` is required to get the full result set — a bare request returns a reduced/cached-looking view). But the two counties configured the deployment very differently, so **don't assume Clallam's scraper logic transfers** — it doesn't, in several load-bearing ways:
