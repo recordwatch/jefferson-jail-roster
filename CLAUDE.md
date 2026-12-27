@@ -65,9 +65,13 @@ A public jail roster monitor for Jefferson County, WA (Port Townsend). Polls the
   with body `{"ref":"main"}`. GitHub's own `schedule:` was removed (user's
   choice, 2026-12-24, same as Thurston and Kitsap): on its own it ran hours
   apart (see Audit status).
-- It uses the same fine-grained token as the county repos (Actions: read &
-  write), which must include this repo. **The token expires Aug 20, 2027**;
-  with no `schedule:` left, runs stop entirely after that, with no red run
+- Each cron-job.org job has its own fine-grained GitHub token (Actions:
+  read & write); it is not one shared token (corrected 2026-12-27). There is
+  no Jefferson-named token in GitHub's list on 2026-12-27, so this repo's is
+  probably **"all repos - token"**, which **expires Aug 20, 2027** (a guess;
+  confirm from a run). To see which token a job sends, open its latest attempt's DETAILS in
+  cron-job.org: GitHub's reply header `github-authentication-token-expiration`
+  is that token's expiry date. After it expires, with no `schedule:` left, runs stop entirely, with no red run
   to warn you (the 24-hour alert needs a run to fire). cron-job.org's own
   failure email is the only signal. Renaming the workflow file breaks the URL.
 
