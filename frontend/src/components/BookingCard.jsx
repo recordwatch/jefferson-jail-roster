@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { displayName } from '../names'
-import { formatDate, formatDateTime, msBetween } from '../format'
+import { formatDate, prettyDateTime, msBetween } from '../format'
 
 function calcTimeHeld(start, end) {
   const ms = msBetween(start, end)
@@ -32,7 +32,7 @@ export default function BookingCard({ entry }) {
         <span className="inmate-name">{displayName(entry.name)}</span>
         <span className="inmate-meta">
           {timeHeld && <span className="inmate-held">Held {timeHeld}</span>}
-          <span className="inmate-time">Booked {formatDateTime(entry.bookingDate || entry.firstSeen)}</span>
+          <span className="inmate-time">Booked {prettyDateTime(entry.bookingDate || entry.firstSeen)}</span>
           <span className={`tag ${isReleased ? 'tag-released' : 'tag-custody'}`}>
             {isReleased ? 'Released' : 'In Custody'}
           </span>
@@ -67,7 +67,7 @@ export default function BookingCard({ entry }) {
           <div className="detail-row">
             <span className="detail-label">Released</span>
             <span className="detail-value">
-              {formatDateTime(entry.releasedAt)}
+              {prettyDateTime(entry.releasedAt)}
               {timeHeld && <span className="inmate-held"> · Time held: {timeHeld}</span>}
             </span>
           </div>
@@ -75,7 +75,7 @@ export default function BookingCard({ entry }) {
         {!isReleased && entry.scheduledReleaseDate && (
           <div className="detail-row">
             <span className="detail-label">Scheduled release</span>
-            <span className="detail-value">{formatDateTime(entry.scheduledReleaseDate)}</span>
+            <span className="detail-value">{prettyDateTime(entry.scheduledReleaseDate)}</span>
           </div>
         )}
         {entry.totalBondAmount && entry.totalBondAmount !== '$0.00' && (
@@ -96,7 +96,7 @@ export default function BookingCard({ entry }) {
                 {c.court && (
                   <div className="charge-sub">{c.court}{c.causeNumber && ` — Docket #${c.causeNumber}`}</div>
                 )}
-                {c.offenseDate && <div className="charge-sub">Offense date: {formatDateTime(c.offenseDate)}</div>}
+                {c.offenseDate && <div className="charge-sub">Offense date: {prettyDateTime(c.offenseDate)}</div>}
                 {c.arrestAgency && <div className="charge-sub">Arresting agency: {c.arrestAgency}</div>}
                 {c.attemptCommit && <div className="charge-sub">{c.attemptCommit}</div>}
                 {c.bail && <div className="charge-sub">Bail: {c.bail}{c.bondType && ` (${c.bondType})`}</div>}
