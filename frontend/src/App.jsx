@@ -51,7 +51,7 @@ function Page({ status, title, search, setSearch, children }) {
 // The stored time a row is sorted and grouped by (bookingDate or releasedAt).
 const timeOf = (e, field) => toIso(e[field] || e.bookingDate)
 
-function BookingList({ entries, groupBy }) {
+function BookingList({ entries, groupBy, showCount = true }) {
   if (entries.length === 0) return <div className="empty">No records match your search.</div>
 
   const groups = []
@@ -67,7 +67,7 @@ function BookingList({ entries, groupBy }) {
 
   return (
     <div className="log">
-      <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>
+      {showCount && <div className="log-count">{entries.length} record{entries.length !== 1 ? 's' : ''}</div>}
       {groups.map(g => (
         <section key={g.label}>
           <h2 className="date-label serif">{g.label}</h2>
@@ -90,7 +90,8 @@ function FilteredPage({ log, info, status, field }) {
 
   return (
     <Page status={info} search={search} setSearch={setSearch}>
-      <BookingList entries={entries} groupBy={field} />
+      {/* The lede already says how many are in custody, so the count shows there only while searching. */}
+      <BookingList entries={entries} groupBy={field} showCount={status !== 'in_custody' || search.trim() !== ''} />
     </Page>
   )
 }

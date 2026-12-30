@@ -40,6 +40,29 @@ export function formatDateTime(raw) {
   return raw ? `${formatDate(raw)} ${formatTime(raw)}`.trim() : ''
 }
 
+// Page-wide look for dates, matching the dateline at the top ("Wednesday,
+// December 30, 2026"): the month is spelled out and times are 12-hour with no
+// seconds. A stored date with no time shows without one.
+const fromIso = t => new Date(t.length === 10 ? `${t}T00:00:00` : t)
+const CLOCK = { hour: 'numeric', minute: '2-digit' }
+
+export function prettyDateTime(raw) {
+  const t = toIso(raw)
+  if (!t) return raw || ''
+  const d = fromIso(t)
+  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return t.length >= 16 ? `${day}, ${d.toLocaleTimeString('en-US', CLOCK)}` : day
+}
+
+// "Wednesday, December 30, 2026, 3:03 AM" for the last-updated line.
+export function longDateTime(raw) {
+  const t = toIso(raw)
+  if (!t) return raw || ''
+  const d = fromIso(t)
+  const day = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  return t.length >= 16 ? `${day}, ${d.toLocaleTimeString('en-US', CLOCK)}` : day
+}
+
 // "Wednesday, December 9" (the year is added for other years).
 export function dayHeading(raw) {
   const t = toIso(raw)

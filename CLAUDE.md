@@ -113,8 +113,9 @@ This is the *same* Tyler Technologies NewWorld.InmateInquiry system as [[clallam
 Same shape as `clallam-jail-monitor`'s `roster.json`/`change_log.json` entries, with these fields always `null`/absent since the source doesn't provide them: real `releasedAt` (scrape-time instead), `scheduledReleaseDate` per detail booking is present but list-level `inCustody`/`multipleBookings`/`housingFacility` summary columns aren't. Each charge omits `attemptCommit`.
 
 ## Color scheme
-- Maroon / brass theme (Port Townsend's Victorian seaport character) — distinct from Clallam's fog-blue, Whatcom's violet/storm, Grays Harbor's teal/green
-- Background: #170E11, primary accent: #8B4A52, secondary/link accent: #D9AE7E/#C98A4B, highlight (time-held/amber): #D3A24A
+- Gray look since 2026-12-30, shared with wajaildata.org: palette in `frontend/src/theme.css` (from `mason-jail-roster` `GRAY_COLORS`), Barlow Condensed headings, Lato body, Cardo italic names in a lighter card, charcoal top bar, double line kept under the header
+- Light only: dark mode and its toggle were removed (user's call); page is cream `#F2EFE6`, name cards `#FBF9F4`
+- Red, yellow and green are only for data, never decoration; no blue
 
 ## Related projects
 - **Clallam Jail Roster** — `../clallam-jail-monitor` (same vendor, richer data — read its CLAUDE.md first if touching this scraper)
