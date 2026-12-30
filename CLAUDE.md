@@ -2,7 +2,7 @@
 
 ## Standing rules (every session, before any work)
 1. Always paste the full, real diff (`git diff` output). Never a summary.
-2. Never commit until the user replies "commit".
+2. Never commit until the user replies "commit", with one exception (added 2026-12-30 by the user): look and feel / theme changes to just the page, with no data change. For those, commit and push on your own, paste the full diff and a brief summary in the reply, and open a draft PR. Anything that touches data, scrapers, parsers or stored files still waits for "commit".
 3. Every release here is `releaseSource: 'detected'` (our scrape time): the
    site publishes no release time. Never label one `county` unless the site
    starts publishing a release time that actually parses.
